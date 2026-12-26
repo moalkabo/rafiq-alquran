@@ -23,11 +23,11 @@ public class MainActivity extends Activity{
   welcome.addView(tv("خطوة صغيرة كل يوم… وأثر يبقى في القلب.",13,0xFFD8E2DC,false));
   welcome.addView(tv("تقدم الختمة  "+(done*100/604)+"٪  •  "+done+" من 604 صفحة • خطة "+days+" يوماً",15,0xFFE3C991,true));
   ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);bar.setMax(604);bar.setProgress(done);welcome.addView(bar);
-  Button open=new Button(this);open.setText("افتح المصحف");open.setTextColor(FOREST);open.setTypeface(Typeface.DEFAULT_BOLD);open.setBackground(round(0xFFE8D7B4,36));open.setPadding(20,24,20,24);open.setOnClickListener(v->quran(""));welcome.addView(open);
+  Button open=new Button(this);open.setText("افتح المصحف");open.setTextColor(FOREST);open.setTypeface(Typeface.DEFAULT_BOLD);open.setBackground(round(0xFFE8D7B4,36));open.setPadding(20,24,20,24);open.setOnClickListener(v->mushaf(p.getInt("lastPage",1)));welcome.addView(open);
   l.addView(welcome);
   l.addView(tv("مساحتك مع القرآن",19,FOREST,true));
   l.addView(tv("اختر ما تريد أن تبدأ به اليوم",13,MUTED,false));
-  l.addView(cardBtn("🕌","المصحف الشريف","114 سورة • النص العثماني الكامل دون إنترنت",()->quran("")));
+  l.addView(cardBtn("🕌","المصحف الشريف","604 صفحة مصورة • تقليب يمين وشمال دون إنترنت",()->mushaf(p.getInt("lastPage",1))));
   l.addView(cardBtn("🏁","الختمة والورد","خطتك اليومية",this::khatma));
   l.addView(cardBtn("🎓","الحفظ والمراجعة","ثبّت حفظك",this::memorize));
   l.addView(cardBtn("🎙","التسميع","راجع تلاوتك",this::tasmee));
@@ -49,7 +49,7 @@ public class MainActivity extends Activity{
   EditText hz=new EditText(this);hz.setHint("رقم الحزب (1-60)");hz.setInputType(2);l.addView(hz);
   l.addView(btn("فتح الحزب",()->openCollection("hizb",hz.getText().toString(),60)));
   String nq=norm(q);boolean found=false;for(String[] s:surahs){if(!nq.isEmpty()&&!norm(s[1]).contains(nq)&&!s[0].equals(nq))continue;found=true;
-   l.addView(btn(s[0]+". سورة "+s[1]+" — "+s[3]+" • "+s[2]+" آية",()->reader(Integer.parseInt(s[0]),s[1])));}
+   l.addView(btn(s[0]+". سورة "+s[1]+" — "+s[3]+" • "+s[2]+" آية",()->mushaf(surahPage(Integer.parseInt(s[0])))));}
   if(!found)l.addView(tv("لا توجد سورة مطابقة لبحثك",18,0xFF884444,true));l.addView(btn("رجوع",this::home));setContentView(scroll(l));}
  void reader(int num,String name){reader(num,name,1);}
  void reader(int num,String name,int startAyah){LinearLayout l=col(42);l.addView(tv("سورة "+name,28,GREEN,true));
@@ -77,7 +77,7 @@ public class MainActivity extends Activity{
   l.addView(btn("رجوع للمصحف",()->quran("")));setContentView(scroll(l));}
  static final int[][] HIZB={{1,1},{2,75},{2,142},{2,203},{2,253},{3,15},{3,93},{3,171},{4,24},{4,88},{4,148},{5,27},{5,82},{6,36},{6,111},{7,1},{7,88},{7,171},{8,41},{9,34},{9,93},{10,26},{11,6},{11,84},{12,53},{13,19},{15,1},{16,51},{17,1},{17,99},{18,75},{20,1},{21,1},{22,1},{23,1},{24,21},{25,21},{26,111},{27,56},{28,51},{29,46},{31,22},{33,31},{34,24},{36,28},{37,145},{39,32},{40,41},{41,47},{43,24},{46,1},{48,18},{51,31},{55,1},{58,1},{62,1},{67,1},{72,1},{78,1},{87,1}};
  int ayahIndex(int sn,int an){for(int i=0;i<ayahs.size();i++){String[] a=ayahs.get(i);if(Integer.parseInt(a[0])==sn&&Integer.parseInt(a[1])==an)return i;}return 0;}
- void openCollection(String mode,String raw,int max){int v;try{v=Integer.parseInt(raw.trim());}catch(Exception e){Toast.makeText(this,"اكتب رقماً من 1 إلى "+max,0).show();return;}if(v<1||v>max){Toast.makeText(this,"اكتب رقماً من 1 إلى "+max,0).show();return;}collection(mode,v);}
+ void openCollection(String mode,String raw,int max){int v;try{v=Integer.parseInt(raw.trim());}catch(Exception e){Toast.makeText(this,"اكتب رقماً من 1 إلى "+max,0).show();return;}if(v<1||v>max){Toast.makeText(this,"اكتب رقماً من 1 إلى "+max,0).show();return;}if(mode.equals("page"))mushaf(v);else if(mode.equals("juz"))mushaf(pageOfAyah(HIZB[(v-1)*2][0],HIZB[(v-1)*2][1]));else mushaf(pageOfAyah(HIZB[v-1][0],HIZB[v-1][1]));}
  void collection(String mode,int v){LinearLayout l=col(42);String title=mode.equals("page")?"صفحة "+v:mode.equals("juz")?"الجزء "+v:"الحزب "+v;
   l.addView(tv(title,26,GREEN,true));int fs=p.getInt("fontSize",24);
   int from=0,to=ayahs.size();
@@ -134,7 +134,7 @@ public class MainActivity extends Activity{
  String normCmp(String v){return norm(v).replaceAll("[^\\u0621-\\u064A\\s]"," ").replaceAll("\\s+"," ").trim();}
  String compareText(String ref,String rec){if(rec.trim().isEmpty())return "سمّع أولاً حتى يظهر النص المتعرف عليه، ثم قارن.";String[] e=normCmp(ref).split(" "),a=normCmp(rec).split(" ");StringBuilder out=new StringBuilder();int count=Math.min(e.length,a.length);for(int i=0;i<count;i++)if(!e[i].equals(a[i]))out.append("الموضع ").append(i+1).append(": المتوقع «").append(e[i]).append("» والمتعرف عليه «").append(a[i]).append("»\n");for(int i=count;i<e.length;i++)out.append("كلمة غير ظاهرة في التفريغ عند الموضع ").append(i+1).append(": «").append(e[i]).append("»\n");for(int i=count;i<a.length;i++)out.append("كلمة زائدة في التفريغ عند الموضع ").append(i+1).append(": «").append(a[i]).append("»\n");return out.length()==0?"لا توجد كلمات مختلفة في المقارنة النصية الأولية.":out.toString();}
  void settings(){LinearLayout l=col(42);l.addView(tv("الإعدادات والمصدر",26,GREEN,true));
-  l.addView(tv("الرواية: حفص عن عاصم — الرسم العثماني\nالمصدر: نص Quran Uthmani عبر AlQuran Cloud، 114 سورة و6236 آية، محفوظ داخل التطبيق ويعمل دون إنترنت.\nالخصوصية: لا تتبع ولا إعلانات ولا رفع بيانات؛ التقدم محلي على هاتفك. التسميع يعتمد على خدمة هاتفك.\nالإصدار 2.0\nصنع بواسطة محمد جمعة — صدقة جارية",17,0xFF333333,false));
+  l.addView(tv("الرواية: حفص عن عاصم — الرسم العثماني\nالمصدر: صفحات مصحف المدينة المصورة 604 (KFGQPC V4، مجمع الملك فهد لطباعة المصحف الشريف عبر Quranic Universal Library - QUL، بصور SakinaDevGroup/mushaf-madani-cdn) ونص Quran Uthmani عبر AlQuran Cloud، 114 سورة و6236 آية، محفوظة داخل التطبيق وتعمل دون إنترنت.\nالخصوصية: لا تتبع ولا إعلانات ولا رفع بيانات؛ التقدم محلي على هاتفك. التسميع يعتمد على خدمة هاتفك.\nالإصدار 3.0\nصنع بواسطة محمد جمعة — صدقة جارية",17,0xFF333333,false));
   boolean rem=p.getBoolean("reminder",false);
   l.addView(btn(rem?"إيقاف التذكير اليومي":"تشغيل التذكير اليومي (9 صباحاً)",()->toggleReminder()));
   l.addView(btn("تصدير نسخة احتياطية",this::exportBackup));
@@ -155,11 +155,50 @@ public class MainActivity extends Activity{
    p.edit().putInt("done",Math.max(0,Math.min(604,o.optInt("done",0)))).putInt("days",o.optInt("days",30)).putInt("lastSurah",Math.max(1,Math.min(114,o.optInt("lastSurah",1)))).putInt("lastAyah",Math.max(1,o.optInt("lastAyah",1))).putString("bookmarks",o.optString("bookmarks","")).putInt("sessions",o.optInt("sessions",0)).putString("sessionLog",o.optString("sessionLog","")).apply();
    Toast.makeText(this,"تمت استعادة النسخة الاحتياطية",1).show();home();}catch(Exception ex){Toast.makeText(this,"النسخة غير صالحة، تأكد أنها من رفيق القرآن",1).show();}}).setNegativeButton("إلغاء",null).show();}
  void checkUpdate(){new Thread(()->{try{HttpURLConnection c=(HttpURLConnection)new URL("https://moalkabo.github.io/rafiq-alquran/version.json").openConnection();c.setConnectTimeout(6000);BufferedReader r=new BufferedReader(new InputStreamReader(c.getInputStream()));String s="",l;while((l=r.readLine())!=null)s+=l;
-  if(s.contains("\"2.0\""))return;
+  if(s.contains("\"3.0\""))return;
   java.util.regex.Matcher m=java.util.regex.Pattern.compile("\"url\"\\s*:\\s*\"([^\"]+)\"").matcher(s);String url=m.find()?m.group(1):"https://github.com/moalkabo/rafiq-alquran/releases/latest";
   runOnUiThread(()->new AlertDialog.Builder(this).setTitle("تحديث جديد").setMessage("يتوفر إصدار أحدث من رفيق القرآن.").setPositiveButton("تحميل وتثبيت",(d,w)->downloadUpdate(url)).setNegativeButton("لاحقاً",null).show());
  }catch(Exception ignored){}}).start();}
  void downloadUpdate(String url){ProgressDialog pd=new ProgressDialog(this);pd.setTitle("تحميل التحديث");pd.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);pd.setMax(100);pd.setCancelable(false);pd.show();
   new Thread(()->{try{HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();c.setInstanceFollowRedirects(true);int total=c.getContentLength();InputStream in=c.getInputStream();File f=new File(getCacheDir(),"rafiq-update.apk");FileOutputStream out=new FileOutputStream(f);byte[] buf=new byte[8192];long got=0;int n;while((n=in.read(buf))>0){out.write(buf,0,n);got+=n;long g=got;runOnUiThread(()->{int pct=total>0?(int)(g*100/total):0;pd.setProgress(pct);pd.setMessage(pct+"٪ — "+String.format("%.2f",g/1048576.0)+" من "+String.format("%.2f",total/1048576.0)+" ميجا");});}out.close();in.close();runOnUiThread(()->{pd.dismiss();Toast.makeText(this,"اكتمل التحميل، افتح الملف من التنزيلات للتثبيت",1).show();startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));});}catch(Exception e){runOnUiThread(()->{pd.dismiss();Toast.makeText(this,"تعذر تحميل التحديث، تحقق من الإنترنت",1).show();});}}).start();}
+
+ int surahPage(int sn){for(String[] a:ayahs)if(Integer.parseInt(a[0])==sn)return Integer.parseInt(a[2]);return 1;}
+ int pageOfAyah(int sn,int an){for(String[] a:ayahs)if(Integer.parseInt(a[0])==sn&&Integer.parseInt(a[1])==an)return Integer.parseInt(a[2]);return 1;}
+ String pageSurah(int pg){String name="";for(String[] a:ayahs){if(Integer.parseInt(a[2])==pg){name=surahs.get(Integer.parseInt(a[0])-1)[1];break;}}return name;}
+ java.util.Set<String> pageBookmarkSet(){java.util.Set<String> set=new java.util.HashSet<>();String raw=p.getString("pageBookmarks","");if(!raw.isEmpty())set.addAll(Arrays.asList(raw.split(",")));return set;}
+ void mushaf(int pg){final int page=Math.max(1,Math.min(604,pg));p.edit().putInt("lastPage",page).apply();
+  LinearLayout root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(0xFFF8F4E9);root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+  LinearLayout top=new LinearLayout(this);top.setOrientation(0);top.setPadding(18,14,18,8);
+  TextView title=tv("صفحة "+page+" • سورة "+pageSurah(page),17,FOREST,true);title.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));top.addView(title);
+  Button idx=new Button(this);idx.setText("الفهرس");idx.setOnClickListener(v->quran(""));top.addView(idx);
+  Button bm=new Button(this);bm.setText(pageBookmarkSet().contains(""+page)?"★":"☆");bm.setOnClickListener(v->{java.util.Set<String> set=pageBookmarkSet();if(set.contains(""+page))set.remove(""+page);else set.add(""+page);p.edit().putString("pageBookmarks",String.join(",",set)).apply();mushaf(page);});top.addView(bm);
+  root.addView(top);
+  MushafView mv=new MushafView(this,page);mv.setLayoutParams(new LinearLayout.LayoutParams(-1,0,1));root.addView(mv);
+  LinearLayout bottom=new LinearLayout(this);bottom.setOrientation(0);bottom.setPadding(18,6,18,16);
+  Button prev=new Button(this);prev.setText("السابقة");prev.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));prev.setOnClickListener(v->{if(page>1)mushaf(page-1);});bottom.addView(prev);
+  Button homeB=new Button(this);homeB.setText("الرئيسية");homeB.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));homeB.setOnClickListener(v->home());bottom.addView(homeB);
+  Button next=new Button(this);next.setText("التالية");next.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));next.setOnClickListener(v->{if(page<604)mushaf(page+1);});bottom.addView(next);
+  root.addView(bottom);setContentView(root);}
+ class MushafView extends View{
+  int page; Bitmap cur,next,prev; float dx=0,startX,startY,lastX,lastY,scale=1,tx=0,ty=0,lastDist=0; long downTime,lastTap=0; boolean dragging=false,zooming=false;
+  MushafView(Context c,int pg){super(c);page=pg;cur=load(pg);next=pg<604?load(pg+1):null;prev=pg>1?load(pg-1):null;setBackgroundColor(0xFFF8F4E9);}
+  Bitmap load(int pg){try{InputStream in=getAssets().open("pages/p"+pg+".webp");Bitmap b=BitmapFactory.decodeStream(in);in.close();return b;}catch(Exception e){return null;}}
+  void drawPage(Canvas cv,Bitmap b,float off){if(b==null)return;float w=getWidth(),h=getHeight();float sc=Math.min(w/b.getWidth(),h/b.getHeight())*scale;float dw=b.getWidth()*sc,dh=b.getHeight()*sc;float x=(w-dw)/2+off+tx,y=(h-dh)/2+ty;Paint paint=new Paint(Paint.FILTER_BITMAP_FLAG);cv.drawBitmap(b,null,new RectF(x,y,x+dw,y+dh),paint);}
+  protected void onDraw(Canvas cv){super.onDraw(cv);if(dx>0&&next!=null)drawPage(cv,next,dx-getWidth());if(dx<0&&prev!=null)drawPage(cv,prev,dx+getWidth());drawPage(cv,cur,dx);}
+  public boolean onTouchEvent(MotionEvent e){
+   if(e.getPointerCount()==2){zooming=true;float d=(float)Math.hypot(e.getX(0)-e.getX(1),e.getY(0)-e.getY(1));if(lastDist>0){scale=Math.max(1,Math.min(4,scale*d/lastDist));if(scale==1){tx=0;ty=0;}}lastDist=d;invalidate();return true;}
+   switch(e.getActionMasked()){
+    case MotionEvent.ACTION_DOWN:startX=lastX=e.getX();startY=lastY=e.getY();downTime=System.currentTimeMillis();dragging=true;zooming=false;lastDist=0;return true;
+    case MotionEvent.ACTION_MOVE:if(zooming)return true;if(scale>1){tx+=e.getX()-lastX;ty+=e.getY()-lastY;lastX=e.getX();lastY=e.getY();}else{dx=e.getX()-startX;if((page==604&&dx>0)||(page==1&&dx<0))dx*=0.3f;}invalidate();return true;
+    case MotionEvent.ACTION_UP:case MotionEvent.ACTION_CANCEL:
+     long now=System.currentTimeMillis();
+     if(scale==1&&Math.abs(e.getX()-startX)<24&&Math.abs(e.getY()-startY)<24&&now-downTime<300){if(now-lastTap<350){scale=2.2f;tx=0;ty=0;lastTap=0;}else lastTap=now;dx=0;invalidate();return true;}
+     if(scale>1&&Math.abs(e.getX()-startX)<24&&now-downTime<300){if(now-lastTap<350){scale=1;tx=0;ty=0;lastTap=0;invalidate();}else lastTap=now;return true;}
+     if(scale==1){float vel=dx/Math.max(1,now-downTime)*1000;float th=getWidth()/4f;
+      if((dx>th||vel>900)&&page<604){mushaf(page+1);return true;}
+      if((dx<-th||vel<-900)&&page>1){mushaf(page-1);return true;}
+      dx=0;invalidate();}
+     return true;}
+   return true;}}
  public void onBackPressed(){home();}
 }

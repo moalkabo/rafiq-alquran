@@ -1,3 +1,4 @@
 build/
 *.keystore
 .keystore-password
+assets/pages/
