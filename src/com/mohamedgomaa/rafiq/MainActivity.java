@@ -118,11 +118,28 @@ public class MainActivity extends Activity{
  String normCmp(String v){return norm(v).replaceAll("[^\\u0621-\\u064A\\s]"," ").replaceAll("\\s+"," ").trim();}
  String compareText(String ref,String rec){if(rec.trim().isEmpty())return "سمّع أولاً حتى يظهر النص المتعرف عليه، ثم قارن.";String[] e=normCmp(ref).split(" "),a=normCmp(rec).split(" ");StringBuilder out=new StringBuilder();int count=Math.min(e.length,a.length);for(int i=0;i<count;i++)if(!e[i].equals(a[i]))out.append("الموضع ").append(i+1).append(": المتوقع «").append(e[i]).append("» والمتعرف عليه «").append(a[i]).append("»\n");for(int i=count;i<e.length;i++)out.append("كلمة غير ظاهرة في التفريغ عند الموضع ").append(i+1).append(": «").append(e[i]).append("»\n");for(int i=count;i<a.length;i++)out.append("كلمة زائدة في التفريغ عند الموضع ").append(i+1).append(": «").append(a[i]).append("»\n");return out.length()==0?"لا توجد كلمات مختلفة في المقارنة النصية الأولية.":out.toString();}
  void settings(){LinearLayout l=col(42);l.addView(tv("الإعدادات والمصدر",26,GREEN,true));
-  l.addView(tv("الرواية: حفص عن عاصم — الرسم العثماني\nالمصدر: نص Quran Uthmani عبر AlQuran Cloud، 114 سورة و6236 آية، محفوظ داخل التطبيق ويعمل دون إنترنت.\nالخصوصية: لا تتبع ولا إعلانات ولا رفع بيانات؛ التقدم محلي على هاتفك. التسميع يعتمد على خدمة هاتفك.\nالإصدار 1.3\nصنع بواسطة محمد جمعة — صدقة جارية",17,0xFF333333,false));
+  l.addView(tv("الرواية: حفص عن عاصم — الرسم العثماني\nالمصدر: نص Quran Uthmani عبر AlQuran Cloud، 114 سورة و6236 آية، محفوظ داخل التطبيق ويعمل دون إنترنت.\nالخصوصية: لا تتبع ولا إعلانات ولا رفع بيانات؛ التقدم محلي على هاتفك. التسميع يعتمد على خدمة هاتفك.\nالإصدار 1.4\nصنع بواسطة محمد جمعة — صدقة جارية",17,0xFF333333,false));
+  boolean rem=p.getBoolean("reminder",false);
+  l.addView(btn(rem?"إيقاف التذكير اليومي":"تشغيل التذكير اليومي (9 صباحاً)",()->toggleReminder()));
+  l.addView(btn("تصدير نسخة احتياطية",this::exportBackup));
+  l.addView(btn("استعادة نسخة احتياطية",this::restoreBackup));
   l.addView(btn("التحقق من التحديثات",()->{checkUpdate();Toast.makeText(this,"جارٍ التحقق...",0).show();}));
   l.addView(btn("رجوع",this::home));setContentView(scroll(l));}
+ void toggleReminder(){boolean on=!p.getBoolean("reminder",false);p.edit().putBoolean("reminder",on).apply();
+  if(on&&Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},5);
+  AlarmManager am=(AlarmManager)getSystemService(ALARM_SERVICE);Intent i=new Intent(this,ReminderReceiver.class);PendingIntent pi=PendingIntent.getBroadcast(this,1,i,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+  if(on){Calendar c=Calendar.getInstance();c.set(Calendar.HOUR_OF_DAY,9);c.set(Calendar.MINUTE,0);c.set(Calendar.SECOND,0);if(c.getTimeInMillis()<=System.currentTimeMillis())c.add(Calendar.DAY_OF_YEAR,1);am.setInexactRepeating(AlarmManager.RTC_WAKEUP,c.getTimeInMillis(),AlarmManager.INTERVAL_DAY,pi);Toast.makeText(this,"تم تشغيل التذكير اليومي 9 صباحاً",1).show();}
+  else{am.cancel(pi);Toast.makeText(this,"تم إيقاف التذكير اليومي",1).show();}settings();}
+ String esc(String v){return v.replace("\\","\\\\").replace("\"","\\\"").replace("\n","\\n");}
+ void exportBackup(){String json="{\"app\":\"rafiq-alquran\",\"schema\":1,\"done\":"+p.getInt("done",0)+",\"days\":"+p.getInt("days",30)+",\"lastSurah\":"+p.getInt("lastSurah",1)+",\"lastAyah\":"+p.getInt("lastAyah",1)+",\"bookmarks\":\""+esc(p.getString("bookmarks",""))+"\",\"sessions\":"+p.getInt("sessions",0)+",\"sessionLog\":\""+esc(p.getString("sessionLog",""))+"\"}";
+  Intent i=new Intent(Intent.ACTION_SEND);i.setType("text/plain");i.putExtra(Intent.EXTRA_SUBJECT,"نسخة احتياطية — رفيق القرآن");i.putExtra(Intent.EXTRA_TEXT,json);startActivity(Intent.createChooser(i,"تصدير النسخة الاحتياطية"));}
+ void restoreBackup(){EditText e=new EditText(this);e.setHint("الصق نص النسخة الاحتياطية هنا");e.setMinLines(4);
+  new AlertDialog.Builder(this).setTitle("استعادة نسخة احتياطية").setView(e).setPositiveButton("استعادة",(d,w)->{try{org.json.JSONObject o=new org.json.JSONObject(e.getText().toString().trim());
+   if(!"rafiq-alquran".equals(o.getString("app"))||o.getInt("schema")!=1)throw new Exception();
+   p.edit().putInt("done",Math.max(0,Math.min(604,o.optInt("done",0)))).putInt("days",o.optInt("days",30)).putInt("lastSurah",Math.max(1,Math.min(114,o.optInt("lastSurah",1)))).putInt("lastAyah",Math.max(1,o.optInt("lastAyah",1))).putString("bookmarks",o.optString("bookmarks","")).putInt("sessions",o.optInt("sessions",0)).putString("sessionLog",o.optString("sessionLog","")).apply();
+   Toast.makeText(this,"تمت استعادة النسخة الاحتياطية",1).show();home();}catch(Exception ex){Toast.makeText(this,"النسخة غير صالحة، تأكد أنها من رفيق القرآن",1).show();}}).setNegativeButton("إلغاء",null).show();}
  void checkUpdate(){new Thread(()->{try{HttpURLConnection c=(HttpURLConnection)new URL("https://moalkabo.github.io/rafiq-alquran/version.json").openConnection();c.setConnectTimeout(6000);BufferedReader r=new BufferedReader(new InputStreamReader(c.getInputStream()));String s="",l;while((l=r.readLine())!=null)s+=l;
-  if(s.contains("\"1.3\""))return;
+  if(s.contains("\"1.4\""))return;
   java.util.regex.Matcher m=java.util.regex.Pattern.compile("\"url\"\\s*:\\s*\"([^\"]+)\"").matcher(s);String url=m.find()?m.group(1):"https://github.com/moalkabo/rafiq-alquran/releases/latest";
   runOnUiThread(()->new AlertDialog.Builder(this).setTitle("تحديث جديد").setMessage("يتوفر إصدار أحدث من رفيق القرآن.").setPositiveButton("تحميل وتثبيت",(d,w)->downloadUpdate(url)).setNegativeButton("لاحقاً",null).show());
  }catch(Exception ignored){}}).start();}
