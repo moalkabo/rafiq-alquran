@@ -1,5 +1,5 @@
 package com.mohamedgomaa.rafiq;
-import android.app.*;import android.content.*;import android.graphics.*;import android.net.Uri;import android.os.*;import android.speech.RecognizerIntent;import android.text.*;import android.view.*;import android.widget.*;
+import android.app.*;import android.content.*;import android.graphics.*;import android.net.Uri;import android.media.MediaPlayer;import android.os.*;import android.speech.RecognizerIntent;import android.text.*;import android.view.*;import android.widget.*;
 import java.io.*;import java.net.*;import java.util.*;
 public class MainActivity extends Activity{
  SharedPreferences p; List<String[]> surahs=new ArrayList<>(),ayahs=new ArrayList<>();
@@ -16,6 +16,7 @@ public class MainActivity extends Activity{
   l.addView(btn("الختمة والورد اليومي",this::khatma));
   l.addView(btn("الحفظ والمراجعة",this::memorize));
   l.addView(btn("التسميع الصوتي",this::tasmee));
+  l.addView(btn("التلاوات الصوتية",this::audio));
   l.addView(btn("الإعدادات والمصدر",this::settings));
   l.addView(tv("\nصنع بواسطة محمد جمعة — صدقة جارية\nالنص العثماني الكامل 6236 آية دون إنترنت",14,0xFF666666,false));
   setContentView(scroll(l));}
@@ -83,21 +84,45 @@ public class MainActivity extends Activity{
   EditText sn=new EditText(this);sn.setHint("رقم السورة (1-114)");sn.setInputType(2);l.addView(sn);
   EditText from=new EditText(this);from.setHint("من آية");from.setInputType(2);l.addView(from);
   EditText to=new EditText(this);to.setHint("إلى آية");to.setInputType(2);l.addView(to);
-  l.addView(btn("تسجيل جلسة مراجعة",()->{try{int n=Integer.parseInt(sn.getText().toString().trim()),a=Integer.parseInt(from.getText().toString().trim()),b=Integer.parseInt(to.getText().toString().trim());if(n<1||n>114)throw new Exception();String[] surah=surahs.get(n-1);int verses=Integer.parseInt(surah[2]);if(a<1||b<a||b>verses){Toast.makeText(this,"أدخل نطاق آيات صحيحاً من 1 إلى "+verses,1).show();return;}p.edit().putInt("sessions",p.getInt("sessions",0)+1).apply();Toast.makeText(this,"تم تسجيل مراجعة سورة "+surah[1]+" من الآية "+a+" إلى "+b,1).show();memorize();}catch(Exception ex){Toast.makeText(this,"أدخل رقم سورة صحيحاً من 1 إلى 114 ونطاق آيات صحيحاً",1).show();}}));
+  EditText note=new EditText(this);note.setHint("ملاحظة (اختياري)");l.addView(note);
+  l.addView(btn("تسجيل جلسة مراجعة",()->{try{int n=Integer.parseInt(sn.getText().toString().trim()),a=Integer.parseInt(from.getText().toString().trim()),b=Integer.parseInt(to.getText().toString().trim());if(n<1||n>114)throw new Exception();String[] surah=surahs.get(n-1);int verses=Integer.parseInt(surah[2]);if(a<1||b<a||b>verses){Toast.makeText(this,"أدخل نطاق آيات صحيحاً من 1 إلى "+verses,1).show();return;}String log=p.getString("sessionLog","");String entry=new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm").format(new Date())+"|"+surah[1]+"|"+a+"|"+b+"|"+note.getText().toString().trim().replace("|","-").replace("\n"," ");p.edit().putInt("sessions",p.getInt("sessions",0)+1).putString("sessionLog",entry+(log.isEmpty()?"":"\n"+log)).apply();Toast.makeText(this,"تم تسجيل مراجعة سورة "+surah[1]+" من الآية "+a+" إلى "+b,1).show();memorize();}catch(Exception ex){Toast.makeText(this,"أدخل رقم سورة صحيحاً من 1 إلى 114 ونطاق آيات صحيحاً",1).show();}}));
+  l.addView(tv("\nسجل جلسات الحفظ والمراجعة",20,GREEN,true));
+  String log=p.getString("sessionLog","");if(log.isEmpty())l.addView(tv("لا توجد جلسات مسجلة بعد",16,0xFF666666,false));
+  else for(String line:log.split("\n")){String[] f=line.split("\\|",5);if(f.length>=4)l.addView(tv("• "+f[0]+" — سورة "+f[1]+" من الآية "+f[2]+" إلى "+f[3]+(f.length>4&&!f[4].isEmpty()?"\nملاحظة: "+f[4]:""),16,0xFF333333,false));}
+  if(!log.isEmpty())l.addView(btn("مسح سجل الجلسات",()->new AlertDialog.Builder(this).setTitle("مسح السجل؟").setMessage("سيتم حذف سجل الجلسات من هاتفك.").setPositiveButton("مسح",(d,w)->{p.edit().remove("sessionLog").putInt("sessions",0).apply();memorize();}).setNegativeButton("إلغاء",null).show()));
   l.addView(btn("فتح المصحف",()->quran("")));
+  l.addView(btn("رجوع",this::home));setContentView(scroll(l));}
+ MediaPlayer player;
+ void audio(){LinearLayout l=col(42);l.addView(tv("التلاوات الصوتية",26,GREEN,true));
+  l.addView(tv("أدخل رابط ملف صوتي مباشر تملك حق استخدامه أو من مصدر يتيح التشغيل المباشر. لا يضم التطبيق تسجيلات غير متحقق من حقوقها.",17,0xFF444444,false));
+  EditText url=new EditText(this);url.setHint("https://...");url.setText(p.getString("audioUrl",""));l.addView(url);
+  TextView status=tv("",16,GREEN,true);l.addView(status);
+  l.addView(btn("تحميل وتشغيل التلاوة",()->{String u=url.getText().toString().trim();if(!(u.startsWith("https://")||u.startsWith("http://"))){Toast.makeText(this,"أدخل رابط صوت مباشر يبدأ بـ https://",1).show();return;}p.edit().putString("audioUrl",u).apply();status.setText("جارٍ التحميل...");new Thread(()->{try{if(player!=null){player.release();}player=new MediaPlayer();player.setDataSource(u);player.prepare();player.start();runOnUiThread(()->status.setText("يتم التشغيل الآن")); }catch(Exception e){runOnUiThread(()->status.setText("تعذر فتح الملف الصوتي، تحقق من الرابط والاتصال"));}}).start();}));
+  l.addView(btn("إيقاف مؤقت / استئناف",()->{try{if(player!=null){if(player.isPlaying())player.pause();else player.start();}}catch(Exception ignored){}}));
+  l.addView(btn("إيقاف",()->{try{if(player!=null){player.stop();player.release();player=null;status.setText("توقف التشغيل");}}catch(Exception ignored){}}));
+  l.addView(tv("قائمة القراء والتنزيلات ستُفعّل بعد اعتماد مصادر صوتية موثوقة والتحقق من حقوقها.",15,0xFF666666,false));
   l.addView(btn("رجوع",this::home));setContentView(scroll(l));}
  void tasmee(){LinearLayout l=col(42);l.addView(tv("التسميع الصوتي",26,GREEN,true));
   l.addView(tv("اضغط وسمّع، وسيظهر النص الذي تعرّف عليه هاتفك لمراجعته بنفسك. لا يحكم التطبيق على التجويد.",17,0xFF444444,false));
   TextView out=tv(p.getString("tasmee",""),20,0xFF222222,false);out.setId(99);l.addView(out);
+  l.addView(tv("\nمقارنة نصية أولية",20,GREEN,true));
+  l.addView(tv("اختر السورة ونطاق الآيات، وسيقارن التطبيق النص المتعرف عليه بنص الآيات لعرض الكلمات المختلفة فقط. ليست حكماً على التجويد أو صحة التلاوة.",16,0xFF444444,false));
+  EditText cs=new EditText(this);cs.setHint("رقم السورة (1-114)");cs.setInputType(2);l.addView(cs);
+  EditText cf=new EditText(this);cf.setHint("من آية");cf.setInputType(2);l.addView(cf);
+  EditText ct=new EditText(this);ct.setHint("إلى آية");ct.setInputType(2);l.addView(ct);
+  TextView cmp=tv("",17,0xFF333333,false);l.addView(cmp);
+  l.addView(btn("قارن بالنص",()->{try{int n=Integer.parseInt(cs.getText().toString().trim()),a=Integer.parseInt(cf.getText().toString().trim()),b=Integer.parseInt(ct.getText().toString().trim());StringBuilder ref=new StringBuilder();for(String[] v:ayahs){int sn=Integer.parseInt(v[0]),an=Integer.parseInt(v[1]);if(sn==n&&an>=a&&an<=b)ref.append(v[3]).append(" ");}if(ref.length()==0){cmp.setText("أدخل سورة ونطاق آيات صحيحين");return;}cmp.setText(compareText(ref.toString(),p.getString("tasmee","")));}catch(Exception e){cmp.setText("أدخل أرقاماً صحيحة");}}));
   l.addView(btn("ابدأ التسميع",()->{try{Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE,"ar-EG");i.putExtra(RecognizerIntent.EXTRA_PROMPT,"سمّع الآن");startActivityForResult(i,7);}catch(Exception ex){Toast.makeText(this,"خدمة التعرف على الكلام غير متاحة على هذا الجهاز",1).show();}}));
   l.addView(btn("رجوع",this::home));setContentView(scroll(l));}
  protected void onActivityResult(int req,int res,Intent data){super.onActivityResult(req,res,data);if(req==7&&res==RESULT_OK&&data!=null){ArrayList<String> r=data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);if(r!=null&&!r.isEmpty()){p.edit().putString("tasmee",r.get(0)).apply();tasmee();}}}
+ String normCmp(String v){return norm(v).replaceAll("[^\\u0621-\\u064A\\s]"," ").replaceAll("\\s+"," ").trim();}
+ String compareText(String ref,String rec){if(rec.trim().isEmpty())return "سمّع أولاً حتى يظهر النص المتعرف عليه، ثم قارن.";String[] e=normCmp(ref).split(" "),a=normCmp(rec).split(" ");StringBuilder out=new StringBuilder();int count=Math.min(e.length,a.length);for(int i=0;i<count;i++)if(!e[i].equals(a[i]))out.append("الموضع ").append(i+1).append(": المتوقع «").append(e[i]).append("» والمتعرف عليه «").append(a[i]).append("»\n");for(int i=count;i<e.length;i++)out.append("كلمة غير ظاهرة في التفريغ عند الموضع ").append(i+1).append(": «").append(e[i]).append("»\n");for(int i=count;i<a.length;i++)out.append("كلمة زائدة في التفريغ عند الموضع ").append(i+1).append(": «").append(a[i]).append("»\n");return out.length()==0?"لا توجد كلمات مختلفة في المقارنة النصية الأولية.":out.toString();}
  void settings(){LinearLayout l=col(42);l.addView(tv("الإعدادات والمصدر",26,GREEN,true));
-  l.addView(tv("الرواية: حفص عن عاصم — الرسم العثماني\nالمصدر: نص Quran Uthmani عبر AlQuran Cloud، 114 سورة و6236 آية، محفوظ داخل التطبيق ويعمل دون إنترنت.\nالخصوصية: لا تتبع ولا إعلانات ولا رفع بيانات؛ التقدم محلي على هاتفك. التسميع يعتمد على خدمة هاتفك.\nالإصدار 1.2\nصنع بواسطة محمد جمعة — صدقة جارية",17,0xFF333333,false));
+  l.addView(tv("الرواية: حفص عن عاصم — الرسم العثماني\nالمصدر: نص Quran Uthmani عبر AlQuran Cloud، 114 سورة و6236 آية، محفوظ داخل التطبيق ويعمل دون إنترنت.\nالخصوصية: لا تتبع ولا إعلانات ولا رفع بيانات؛ التقدم محلي على هاتفك. التسميع يعتمد على خدمة هاتفك.\nالإصدار 1.3\nصنع بواسطة محمد جمعة — صدقة جارية",17,0xFF333333,false));
   l.addView(btn("التحقق من التحديثات",()->{checkUpdate();Toast.makeText(this,"جارٍ التحقق...",0).show();}));
   l.addView(btn("رجوع",this::home));setContentView(scroll(l));}
  void checkUpdate(){new Thread(()->{try{HttpURLConnection c=(HttpURLConnection)new URL("https://moalkabo.github.io/rafiq-alquran/version.json").openConnection();c.setConnectTimeout(6000);BufferedReader r=new BufferedReader(new InputStreamReader(c.getInputStream()));String s="",l;while((l=r.readLine())!=null)s+=l;
-  if(s.contains("\"version\":\"1.2\""))return;
+  if(s.contains("\"1.3\""))return;
   java.util.regex.Matcher m=java.util.regex.Pattern.compile("\"url\"\\s*:\\s*\"([^\"]+)\"").matcher(s);String url=m.find()?m.group(1):"https://github.com/moalkabo/rafiq-alquran/releases/latest";
   runOnUiThread(()->new AlertDialog.Builder(this).setTitle("تحديث جديد").setMessage("يتوفر إصدار أحدث من رفيق القرآن.").setPositiveButton("تحميل وتثبيت",(d,w)->downloadUpdate(url)).setNegativeButton("لاحقاً",null).show());
  }catch(Exception ignored){}}).start();}
