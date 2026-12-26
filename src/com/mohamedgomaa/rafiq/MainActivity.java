@@ -23,15 +23,54 @@ public class MainActivity extends Activity{
  void quran(String q){LinearLayout l=col(36);l.addView(tv("المصحف الشريف",26,GREEN,true));
   EditText e=new EditText(this);e.setHint("ابحث عن سورة...");e.setText(q);l.addView(e);
   l.addView(btn("بحث",()->quran(e.getText().toString().trim())));
+  l.addView(btn("آخر موضع قراءة",()->{int ls=p.getInt("lastSurah",p.getInt("last",1)),la=p.getInt("lastAyah",1);reader(ls,surahs.get(ls-1)[1],la);}));
+  l.addView(btn("علاماتي المرجعية",this::bookmarks));
+  EditText pg=new EditText(this);pg.setHint("رقم الصفحة (1-604)");pg.setInputType(2);l.addView(pg);
+  l.addView(btn("فتح الصفحة",()->openCollection("page",pg.getText().toString(),604)));
+  EditText jz=new EditText(this);jz.setHint("رقم الجزء (1-30)");jz.setInputType(2);l.addView(jz);
+  l.addView(btn("فتح الجزء",()->openCollection("juz",jz.getText().toString(),30)));
+  EditText hz=new EditText(this);hz.setHint("رقم الحزب (1-60)");hz.setInputType(2);l.addView(hz);
+  l.addView(btn("فتح الحزب",()->openCollection("hizb",hz.getText().toString(),60)));
   String nq=norm(q);boolean found=false;for(String[] s:surahs){if(!nq.isEmpty()&&!norm(s[1]).contains(nq)&&!s[0].equals(nq))continue;found=true;
    l.addView(btn(s[0]+". سورة "+s[1]+" — "+s[3]+" • "+s[2]+" آية",()->reader(Integer.parseInt(s[0]),s[1])));}
   if(!found)l.addView(tv("لا توجد سورة مطابقة لبحثك",18,0xFF884444,true));l.addView(btn("رجوع",this::home));setContentView(scroll(l));}
- void reader(int num,String name){LinearLayout l=col(42);l.addView(tv("سورة "+name,28,GREEN,true));
-  StringBuilder sb=new StringBuilder();
-  for(String[] a:ayahs)if(Integer.parseInt(a[0])==num)sb.append(a[3]).append(" ﴿").append(a[1]).append("﴾ ");
-  TextView t=tv(sb.toString(),24,0xFF222222,false);t.setLineSpacing(0,1.9f);l.addView(t);
-  l.addView(btn("حفظ موضع القراءة",()->{p.edit().putInt("last",num).apply();Toast.makeText(this,"تم حفظ موضعك في سورة "+name,1).show();}));
+ void reader(int num,String name){reader(num,name,1);}
+ void reader(int num,String name,int startAyah){LinearLayout l=col(42);l.addView(tv("سورة "+name,28,GREEN,true));
+  int fs=p.getInt("fontSize",24);
+  l.addView(btn("خط أكبر",()->{p.edit().putInt("fontSize",Math.min(34,fs+2)).apply();reader(num,name,startAyah);}));
+  l.addView(btn("خط أصغر",()->{p.edit().putInt("fontSize",Math.max(18,fs-2)).apply();reader(num,name,startAyah);}));
+  for(String[] a:ayahs)if(Integer.parseInt(a[0])==num)l.addView(ayahTile(a,fs,Integer.parseInt(a[1])==startAyah));
   l.addView(btn("رجوع للفهرس",()->quran("")));setContentView(scroll(l));}
+ View ayahTile(String[] a,int fs,boolean highlight){LinearLayout box=col(18);if(highlight)box.setBackgroundColor(0xFFFFF3DD);
+  TextView t=tv(a[3]+" \uFD3F"+a[1]+"\uFD3E",fs,0xFF222222,false);t.setLineSpacing(0,1.9f);box.addView(t);
+  int sn=Integer.parseInt(a[0]),an=Integer.parseInt(a[1]);
+  box.addView(tv("سورة "+surahs.get(sn-1)[1]+" • آية "+an+" • صفحة "+a[2],13,0xFF777777,false));
+  boolean saved=isBookmarked(sn,an);
+  box.addView(btn(saved?"إزالة علامة الآية "+an:"حفظ علامة الآية "+an,()->{toggleBookmark(sn,an);saveLast(sn,an);Toast.makeText(this,isBookmarked(sn,an)?"تم حفظ العلامة":"تمت إزالة العلامة",0).show();reader(sn,surahs.get(sn-1)[1],an);}));
+  t.setOnClickListener(v->{saveLast(sn,an);Toast.makeText(this,"تم حفظ آخر موضع: "+surahs.get(sn-1)[1]+" آية "+an,0).show();});
+  return box;}
+ void saveLast(int sn,int an){p.edit().putInt("last",sn).putInt("lastSurah",sn).putInt("lastAyah",an).apply();}
+ java.util.Set<String> bookmarkSet(){java.util.Set<String> set=new java.util.HashSet<>();String raw=p.getString("bookmarks","");if(!raw.isEmpty())set.addAll(Arrays.asList(raw.split(",")));return set;}
+ boolean isBookmarked(int sn,int an){return bookmarkSet().contains(sn+":"+an);}
+ void toggleBookmark(int sn,int an){java.util.Set<String> set=bookmarkSet();String k=sn+":"+an;if(set.contains(k))set.remove(k);else set.add(k);p.edit().putString("bookmarks",String.join(",",set)).apply();}
+ void bookmarks(){LinearLayout l=col(42);l.addView(tv("علاماتي المرجعية",26,GREEN,true));
+  java.util.Set<String> set=bookmarkSet();int fs=p.getInt("fontSize",24);boolean any=false;
+  for(String[] a:ayahs)if(set.contains(a[0]+":"+a[1])){any=true;l.addView(ayahTile(a,fs,false));}
+  if(!any)l.addView(tv("لم تحفظ أي آية بعد. افتح سورة واضغط حفظ علامة تحت الآية.",17,0xFF666666,false));
+  l.addView(btn("رجوع للمصحف",()->quran("")));setContentView(scroll(l));}
+ static final int[][] HIZB={{1,1},{2,75},{2,142},{2,203},{2,253},{3,15},{3,93},{3,171},{4,24},{4,88},{4,148},{5,27},{5,82},{6,36},{6,111},{7,1},{7,88},{7,171},{8,41},{9,34},{9,93},{10,26},{11,6},{11,84},{12,53},{13,19},{15,1},{16,51},{17,1},{17,99},{18,75},{20,1},{21,1},{22,1},{23,1},{24,21},{25,21},{26,111},{27,56},{28,51},{29,46},{31,22},{33,31},{34,24},{36,28},{37,145},{39,32},{40,41},{41,47},{43,24},{46,1},{48,18},{51,31},{55,1},{58,1},{62,1},{67,1},{72,1},{78,1},{87,1}};
+ int ayahIndex(int sn,int an){for(int i=0;i<ayahs.size();i++){String[] a=ayahs.get(i);if(Integer.parseInt(a[0])==sn&&Integer.parseInt(a[1])==an)return i;}return 0;}
+ void openCollection(String mode,String raw,int max){int v;try{v=Integer.parseInt(raw.trim());}catch(Exception e){Toast.makeText(this,"اكتب رقماً من 1 إلى "+max,0).show();return;}if(v<1||v>max){Toast.makeText(this,"اكتب رقماً من 1 إلى "+max,0).show();return;}collection(mode,v);}
+ void collection(String mode,int v){LinearLayout l=col(42);String title=mode.equals("page")?"صفحة "+v:mode.equals("juz")?"الجزء "+v:"الحزب "+v;
+  l.addView(tv(title,26,GREEN,true));int fs=p.getInt("fontSize",24);
+  int from=0,to=ayahs.size();
+  if(mode.equals("hizb")){from=ayahIndex(HIZB[v-1][0],HIZB[v-1][1]);to=v<60?ayahIndex(HIZB[v][0],HIZB[v][1]):ayahs.size();}
+  if(mode.equals("juz")){int h=(v-1)*2;from=ayahIndex(HIZB[h][0],HIZB[h][1]);to=v<30?ayahIndex(HIZB[h+2][0],HIZB[h+2][1]):ayahs.size();}
+  for(int i=from;i<to;i++){String[] a=ayahs.get(i);if(mode.equals("page")&&Integer.parseInt(a[2])!=v)continue;l.addView(ayahTile(a,fs,false));}
+  int max=mode.equals("page")?604:mode.equals("juz")?30:60;
+  if(v>1)l.addView(btn("السابق",()->collection(mode,v-1)));
+  if(v<max)l.addView(btn("التالي",()->collection(mode,v+1)));
+  l.addView(btn("رجوع للمصحف",()->quran("")));setContentView(scroll(l));}
  void khatma(){LinearLayout l=col(42);int days=p.getInt("days",30);if(days!=7&&days!=15&&days!=30&&days!=60)days=30;int done=Math.max(0,Math.min(604,p.getInt("done",0)));
   l.addView(tv("الختمة والورد",26,GREEN,true));l.addView(tv("الخطة: "+days+" يوماً\nأنجزت "+done+" من 604 صفحة\nالورد المقترح: "+Math.max(1,(604-done+days-1)/days)+" صفحة يومياً",18,0xFF333333,false));
   for(int d:new int[]{7,15,30,60})l.addView(btn("خطة "+d+" يوم",()->{p.edit().putInt("days",d).apply();khatma();}));
@@ -54,11 +93,11 @@ public class MainActivity extends Activity{
   l.addView(btn("رجوع",this::home));setContentView(scroll(l));}
  protected void onActivityResult(int req,int res,Intent data){super.onActivityResult(req,res,data);if(req==7&&res==RESULT_OK&&data!=null){ArrayList<String> r=data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);if(r!=null&&!r.isEmpty()){p.edit().putString("tasmee",r.get(0)).apply();tasmee();}}}
  void settings(){LinearLayout l=col(42);l.addView(tv("الإعدادات والمصدر",26,GREEN,true));
-  l.addView(tv("الرواية: حفص عن عاصم — الرسم العثماني\nالمصدر: نص Quran Uthmani عبر AlQuran Cloud، 114 سورة و6236 آية، محفوظ داخل التطبيق ويعمل دون إنترنت.\nالخصوصية: لا تتبع ولا إعلانات ولا رفع بيانات؛ التقدم محلي على هاتفك. التسميع يعتمد على خدمة هاتفك.\nالإصدار 1.1\nصنع بواسطة محمد جمعة — صدقة جارية",17,0xFF333333,false));
+  l.addView(tv("الرواية: حفص عن عاصم — الرسم العثماني\nالمصدر: نص Quran Uthmani عبر AlQuran Cloud، 114 سورة و6236 آية، محفوظ داخل التطبيق ويعمل دون إنترنت.\nالخصوصية: لا تتبع ولا إعلانات ولا رفع بيانات؛ التقدم محلي على هاتفك. التسميع يعتمد على خدمة هاتفك.\nالإصدار 1.2\nصنع بواسطة محمد جمعة — صدقة جارية",17,0xFF333333,false));
   l.addView(btn("التحقق من التحديثات",()->{checkUpdate();Toast.makeText(this,"جارٍ التحقق...",0).show();}));
   l.addView(btn("رجوع",this::home));setContentView(scroll(l));}
  void checkUpdate(){new Thread(()->{try{HttpURLConnection c=(HttpURLConnection)new URL("https://moalkabo.github.io/rafiq-alquran/version.json").openConnection();c.setConnectTimeout(6000);BufferedReader r=new BufferedReader(new InputStreamReader(c.getInputStream()));String s="",l;while((l=r.readLine())!=null)s+=l;
-  if(s.contains("\"version\":\"1.1\""))return;
+  if(s.contains("\"version\":\"1.2\""))return;
   java.util.regex.Matcher m=java.util.regex.Pattern.compile("\"url\"\\s*:\\s*\"([^\"]+)\"").matcher(s);String url=m.find()?m.group(1):"https://github.com/moalkabo/rafiq-alquran/releases/latest";
   runOnUiThread(()->new AlertDialog.Builder(this).setTitle("تحديث جديد").setMessage("يتوفر إصدار أحدث من رفيق القرآن.").setPositiveButton("تحميل وتثبيت",(d,w)->downloadUpdate(url)).setNegativeButton("لاحقاً",null).show());
  }catch(Exception ignored){}}).start();}
