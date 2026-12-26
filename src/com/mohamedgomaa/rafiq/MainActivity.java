@@ -3,22 +3,38 @@ import android.app.*;import android.content.*;import android.graphics.*;import a
 import java.io.*;import java.net.*;import java.util.*;
 public class MainActivity extends Activity{
  SharedPreferences p; List<String[]> surahs=new ArrayList<>(),ayahs=new ArrayList<>();
- int GREEN=0xFF145B49,CREAM=0xFFF7F3E8,GOLD=0xFFC9A227;
+ int GREEN=0xFF1D6A56,FOREST=0xFF123F35,CREAM=0xFFF5F1E8,GOLD=0xFFC6A66B,CARD=0xFFFFFDF8,MUTED=0xFF77766E;
  protected void onCreate(Bundle b){super.onCreate(b);p=getSharedPreferences("rafiq",0);load();home();checkUpdate();}
  void load(){try{BufferedReader r=new BufferedReader(new InputStreamReader(getAssets().open("surahs.txt"),"UTF-8"));String l;while((l=r.readLine())!=null)surahs.add(l.split("\\|"));r=new BufferedReader(new InputStreamReader(getAssets().open("quran.txt"),"UTF-8"));while((l=r.readLine())!=null)ayahs.add(l.split("\\|",4));}catch(Exception e){}}
  ScrollView scroll(View v){ScrollView s=new ScrollView(this);s.setBackgroundColor(CREAM);s.addView(v);return s;}
  LinearLayout col(int pad){LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(pad,pad,pad,pad);l.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);return l;}
  TextView tv(String t,int size,int color,boolean bold){TextView v=new TextView(this);v.setText(t);v.setTextSize(size);v.setTextColor(color);v.setLineSpacing(0,1.5f);if(bold)v.setTypeface(Typeface.DEFAULT_BOLD);return v;}
- Button btn(String t,Runnable r){Button b=new Button(this);b.setText(t);b.setTextSize(17);b.setTextColor(Color.WHITE);b.setBackgroundColor(GREEN);b.setPadding(20,24,20,24);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,10,0,10);b.setLayoutParams(lp);b.setOnClickListener(v->r.run());return b;}
- void home(){LinearLayout l=col(48);l.addView(tv("رفيق القرآن",30,GREEN,true));l.addView(tv("رحلتك اليومية مع كتاب الله\n﴿ وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا ﴾",18,0xFF444444,false));
-  int done=Math.max(0,Math.min(604,p.getInt("done",0)));l.addView(tv("إنجاز الختمة: "+done+" من 604 صفحة ("+(done*100/604)+"٪)",16,GREEN,true));
-  l.addView(btn("المصحف الشريف — 114 سورة",()->quran("")));
-  l.addView(btn("الختمة والورد اليومي",this::khatma));
-  l.addView(btn("الحفظ والمراجعة",this::memorize));
-  l.addView(btn("التسميع الصوتي",this::tasmee));
-  l.addView(btn("التلاوات الصوتية",this::audio));
-  l.addView(btn("الإعدادات والمصدر",this::settings));
-  l.addView(tv("\nصنع بواسطة محمد جمعة — صدقة جارية\nالنص العثماني الكامل 6236 آية دون إنترنت",14,0xFF666666,false));
+ android.graphics.drawable.GradientDrawable round(int color,int radius){android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable();d.setColor(color);d.setCornerRadius(radius);return d;}
+ Button btn(String t,Runnable r){Button b=new Button(this);b.setText(t);b.setTextSize(16);b.setTextColor(Color.WHITE);b.setTypeface(Typeface.DEFAULT_BOLD);b.setBackground(round(GREEN,42));b.setPadding(24,26,24,26);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,9,0,9);b.setLayoutParams(lp);b.setOnClickListener(v->r.run());return b;}
+ Button cardBtn(String icon,String title,String sub,Runnable r){Button b=new Button(this);b.setText(icon+"  "+title+"\n"+sub);b.setTextSize(16);b.setTextColor(FOREST);b.setTypeface(Typeface.DEFAULT_BOLD);b.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);b.setBackground(round(CARD,48));b.setPadding(34,30,34,30);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,8,0,8);b.setLayoutParams(lp);b.setOnClickListener(v->r.run());return b;}
+ LinearLayout card(int color){LinearLayout l=col(42);l.setBackground(round(color,58));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.setMargins(0,14,0,14);l.setLayoutParams(lp);return l;}
+ void home(){LinearLayout l=col(44);
+  l.addView(tv("📖  رفيق القرآن",27,FOREST,true));
+  l.addView(tv("رفيق يومك إلى كتاب الله",14,MUTED,false));
+  int done=Math.max(0,Math.min(604,p.getInt("done",0)));int days=p.getInt("days",30);if(days!=7&&days!=15&&days!=30&&days!=60)days=30;
+  LinearLayout welcome=card(FOREST);
+  welcome.addView(tv("وردك اليومي",13,0xFFE3C991,true));
+  TextView verse=tv("﴿ وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا ﴾",23,Color.WHITE,true);verse.setGravity(Gravity.CENTER);welcome.addView(verse);
+  welcome.addView(tv("خطوة صغيرة كل يوم… وأثر يبقى في القلب.",13,0xFFD8E2DC,false));
+  welcome.addView(tv("تقدم الختمة  "+(done*100/604)+"٪  •  "+done+" من 604 صفحة • خطة "+days+" يوماً",15,0xFFE3C991,true));
+  ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);bar.setMax(604);bar.setProgress(done);welcome.addView(bar);
+  Button open=new Button(this);open.setText("افتح المصحف");open.setTextColor(FOREST);open.setTypeface(Typeface.DEFAULT_BOLD);open.setBackground(round(0xFFE8D7B4,36));open.setPadding(20,24,20,24);open.setOnClickListener(v->quran(""));welcome.addView(open);
+  l.addView(welcome);
+  l.addView(tv("مساحتك مع القرآن",19,FOREST,true));
+  l.addView(tv("اختر ما تريد أن تبدأ به اليوم",13,MUTED,false));
+  l.addView(cardBtn("🕌","المصحف الشريف","114 سورة • النص العثماني الكامل دون إنترنت",()->quran("")));
+  l.addView(cardBtn("🏁","الختمة والورد","خطتك اليومية",this::khatma));
+  l.addView(cardBtn("🎓","الحفظ والمراجعة","ثبّت حفظك",this::memorize));
+  l.addView(cardBtn("🎙","التسميع","راجع تلاوتك",this::tasmee));
+  l.addView(cardBtn("🎧","التلاوات","استمع وتدبّر",this::audio));
+  l.addView(cardBtn("⚙","الإعدادات والمصدر","التذكير والنسخة الاحتياطية",this::settings));
+  LinearLayout trust=card(0xFFECE6D9);trust.addView(tv("✓ نحرص على عرض القرآن من مصدر موثوق دون إعادة صياغة أو تعديل للنص، مع توضيح مصدر البيانات.",13,0xFF555348,false));l.addView(trust);
+  l.addView(tv("صنع بواسطة محمد جمعة — صدقة جارية\nالنص العثماني الكامل 6236 آية دون إنترنت",13,MUTED,false));
   setContentView(scroll(l));}
  String norm(String v){return v.trim().replaceAll("[\\u064B-\\u065F\\u0670]","").replace('\u0623','\u0627').replace('\u0625','\u0627').replace('\u0622','\u0627').replace('\u0671','\u0627').replace('\u0649','\u064A').replace('\u0629','\u0647').replaceAll("\\s+"," ");}
  void quran(String q){LinearLayout l=col(36);l.addView(tv("المصحف الشريف",26,GREEN,true));
@@ -42,7 +58,7 @@ public class MainActivity extends Activity{
   l.addView(btn("خط أصغر",()->{p.edit().putInt("fontSize",Math.max(18,fs-2)).apply();reader(num,name,startAyah);}));
   for(String[] a:ayahs)if(Integer.parseInt(a[0])==num)l.addView(ayahTile(a,fs,Integer.parseInt(a[1])==startAyah));
   l.addView(btn("رجوع للفهرس",()->quran("")));setContentView(scroll(l));}
- View ayahTile(String[] a,int fs,boolean highlight){LinearLayout box=col(18);if(highlight)box.setBackgroundColor(0xFFFFF3DD);
+ View ayahTile(String[] a,int fs,boolean highlight){LinearLayout box=col(30);box.setBackground(round(highlight?0xFFFFF3DD:CARD,42));LinearLayout.LayoutParams blp=new LinearLayout.LayoutParams(-1,-2);blp.setMargins(0,8,0,8);box.setLayoutParams(blp);
   TextView t=tv(a[3]+" \uFD3F"+a[1]+"\uFD3E",fs,0xFF222222,false);t.setLineSpacing(0,1.9f);box.addView(t);
   int sn=Integer.parseInt(a[0]),an=Integer.parseInt(a[1]);
   box.addView(tv("سورة "+surahs.get(sn-1)[1]+" • آية "+an+" • صفحة "+a[2],13,0xFF777777,false));
@@ -118,7 +134,7 @@ public class MainActivity extends Activity{
  String normCmp(String v){return norm(v).replaceAll("[^\\u0621-\\u064A\\s]"," ").replaceAll("\\s+"," ").trim();}
  String compareText(String ref,String rec){if(rec.trim().isEmpty())return "سمّع أولاً حتى يظهر النص المتعرف عليه، ثم قارن.";String[] e=normCmp(ref).split(" "),a=normCmp(rec).split(" ");StringBuilder out=new StringBuilder();int count=Math.min(e.length,a.length);for(int i=0;i<count;i++)if(!e[i].equals(a[i]))out.append("الموضع ").append(i+1).append(": المتوقع «").append(e[i]).append("» والمتعرف عليه «").append(a[i]).append("»\n");for(int i=count;i<e.length;i++)out.append("كلمة غير ظاهرة في التفريغ عند الموضع ").append(i+1).append(": «").append(e[i]).append("»\n");for(int i=count;i<a.length;i++)out.append("كلمة زائدة في التفريغ عند الموضع ").append(i+1).append(": «").append(a[i]).append("»\n");return out.length()==0?"لا توجد كلمات مختلفة في المقارنة النصية الأولية.":out.toString();}
  void settings(){LinearLayout l=col(42);l.addView(tv("الإعدادات والمصدر",26,GREEN,true));
-  l.addView(tv("الرواية: حفص عن عاصم — الرسم العثماني\nالمصدر: نص Quran Uthmani عبر AlQuran Cloud، 114 سورة و6236 آية، محفوظ داخل التطبيق ويعمل دون إنترنت.\nالخصوصية: لا تتبع ولا إعلانات ولا رفع بيانات؛ التقدم محلي على هاتفك. التسميع يعتمد على خدمة هاتفك.\nالإصدار 1.4\nصنع بواسطة محمد جمعة — صدقة جارية",17,0xFF333333,false));
+  l.addView(tv("الرواية: حفص عن عاصم — الرسم العثماني\nالمصدر: نص Quran Uthmani عبر AlQuran Cloud، 114 سورة و6236 آية، محفوظ داخل التطبيق ويعمل دون إنترنت.\nالخصوصية: لا تتبع ولا إعلانات ولا رفع بيانات؛ التقدم محلي على هاتفك. التسميع يعتمد على خدمة هاتفك.\nالإصدار 2.0\nصنع بواسطة محمد جمعة — صدقة جارية",17,0xFF333333,false));
   boolean rem=p.getBoolean("reminder",false);
   l.addView(btn(rem?"إيقاف التذكير اليومي":"تشغيل التذكير اليومي (9 صباحاً)",()->toggleReminder()));
   l.addView(btn("تصدير نسخة احتياطية",this::exportBackup));
@@ -139,7 +155,7 @@ public class MainActivity extends Activity{
    p.edit().putInt("done",Math.max(0,Math.min(604,o.optInt("done",0)))).putInt("days",o.optInt("days",30)).putInt("lastSurah",Math.max(1,Math.min(114,o.optInt("lastSurah",1)))).putInt("lastAyah",Math.max(1,o.optInt("lastAyah",1))).putString("bookmarks",o.optString("bookmarks","")).putInt("sessions",o.optInt("sessions",0)).putString("sessionLog",o.optString("sessionLog","")).apply();
    Toast.makeText(this,"تمت استعادة النسخة الاحتياطية",1).show();home();}catch(Exception ex){Toast.makeText(this,"النسخة غير صالحة، تأكد أنها من رفيق القرآن",1).show();}}).setNegativeButton("إلغاء",null).show();}
  void checkUpdate(){new Thread(()->{try{HttpURLConnection c=(HttpURLConnection)new URL("https://moalkabo.github.io/rafiq-alquran/version.json").openConnection();c.setConnectTimeout(6000);BufferedReader r=new BufferedReader(new InputStreamReader(c.getInputStream()));String s="",l;while((l=r.readLine())!=null)s+=l;
-  if(s.contains("\"1.4\""))return;
+  if(s.contains("\"2.0\""))return;
   java.util.regex.Matcher m=java.util.regex.Pattern.compile("\"url\"\\s*:\\s*\"([^\"]+)\"").matcher(s);String url=m.find()?m.group(1):"https://github.com/moalkabo/rafiq-alquran/releases/latest";
   runOnUiThread(()->new AlertDialog.Builder(this).setTitle("تحديث جديد").setMessage("يتوفر إصدار أحدث من رفيق القرآن.").setPositiveButton("تحميل وتثبيت",(d,w)->downloadUpdate(url)).setNegativeButton("لاحقاً",null).show());
  }catch(Exception ignored){}}).start();}
